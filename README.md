@@ -97,6 +97,15 @@ sudo apt-get install autoconf pkg-config \
   libsasl2-dev libcrypt-dev
 ```
 
+### Dependencies (openSUSE)
+
+```
+sudo zypper install autoconf pkg-config \
+  openldap2-devel glib2-devel popt-devel \
+  readline-devel ncurses-devel libopenssl-devel \
+  cyrus-sasl-devel libxcrypt-devel
+```
+
 ### Build
 
 ```
