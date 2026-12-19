@@ -120,8 +120,9 @@ int pipeview(int *fd) { (void)fd; return 0; }
 void pipeview_wait(int pid) { (void)pid; }
 
 /* Stub for search.c get_entry (schema_new calls it; we never call schema_new) */
-LDAPMessage *get_entry(LDAP *ld, char *dn, LDAPMessage **result)
+LDAPMessage *get_entry(LDAP *ld, char *dn, LDAPControl **ctrls,
+		       LDAPMessage **result)
 {
-	(void)ld; (void)dn; (void)result;
+	(void)ld; (void)dn; (void)ctrls; (void)result;
 	return 0;
 }

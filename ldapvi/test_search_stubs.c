@@ -10,12 +10,13 @@
  * Configurable stub state — tests set these before calling functions.
  */
 
-/* ldap_search_s / ldap_search_ext */
+/* ldap_search_ext_s / ldap_search_ext */
 int stub_search_rc = 0;
 static int stub_dummy_result;
 static int stub_dummy_entry;
 LDAPMessage *stub_result = (LDAPMessage *) &stub_dummy_result;
 LDAPMessage *stub_entry = (LDAPMessage *) &stub_dummy_entry;
+LDAPControl **stub_serverctrls = 0;
 
 /* ldap_get_dn */
 char *stub_dn = "cn=test,dc=example,dc=com";
@@ -50,11 +51,15 @@ char stub_choose_result = 'y';
  * LDAP function stubs
  */
 int
-ldap_search_s(LDAP *ld, const char *base, int scope, const char *filter,
-	      char **attrs, int attrsonly, LDAPMessage **res)
+ldap_search_ext_s(LDAP *ld, const char *base, int scope, const char *filter,
+		  char **attrs, int attrsonly, LDAPControl **serverctrls,
+		  LDAPControl **clientctrls, struct timeval *timeout,
+		  int sizelimit, LDAPMessage **res)
 {
 	(void)ld; (void)base; (void)scope; (void)filter;
-	(void)attrs; (void)attrsonly;
+	(void)attrs; (void)attrsonly; (void)clientctrls;
+	(void)timeout; (void)sizelimit;
+	stub_serverctrls = serverctrls;
 	*res = stub_result;
 	return stub_search_rc;
 }
@@ -149,7 +154,8 @@ ldap_err2string(int err)
 /*
  * Schema function stubs
  */
-tschema *schema_new(LDAP *ld) { (void)ld; return 0; }
+tschema *schema_new(LDAP *ld, LDAPControl **ctrls)
+{ (void)ld; (void)ctrls; return 0; }
 void schema_free(tschema *schema) { (void)schema; }
 tentroid *entroid_new(tschema *schema) { (void)schema; return 0; }
 void entroid_reset(tentroid *e) { (void)e; }

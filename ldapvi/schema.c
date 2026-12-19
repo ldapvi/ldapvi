@@ -134,7 +134,7 @@ schema_free(tschema *schema)
 }
 
 tschema *
-schema_new(LDAP *ld)
+schema_new(LDAP *ld, LDAPControl **ctrls)
 {
 	LDAPMessage *result, *entry;
 	char **values;
@@ -144,7 +144,9 @@ schema_new(LDAP *ld)
 	char *attrs[2] = {"subschemaSubentry", 0};
 	tschema *schema;
 
-	if (ldap_search_s(ld, "", LDAP_SCOPE_BASE, 0, attrs, 0, &result)) {
+	if (ldap_search_ext_s(
+		    ld, "", LDAP_SCOPE_BASE, 0, attrs, 0,
+		    ctrls, 0, 0, 0, &result)) {
 		ldap_perror(ld, "ldap_search");
 		return 0;
 	}
@@ -162,7 +164,7 @@ schema_new(LDAP *ld)
 	ldap_value_free(values);
 	ldap_msgfree(result);
 
-	entry = get_entry(ld, subschema_dn, &result);
+	entry = get_entry(ld, subschema_dn, ctrls, &result);
 	free(subschema_dn);
 	values = ldap_get_values(ld, entry, "objectClasses");
 

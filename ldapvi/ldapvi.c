@@ -784,8 +784,11 @@ save_ldif(tparser *parser, GArray *offsets, char *clean, char *data,
 	fputs("#   ldapvi --ldapmodify", s);
 	if (managedsait)
 		fputs(" -M", s);
-	if (ldap_authzid)
-		fprintf(s, " -e \"!authzid=%s\"", ldap_authzid);
+	if (ldap_authzid) {
+		char *quoted = g_shell_quote(ldap_authzid);
+		fprintf(s, " -x %s", quoted);
+		g_free(quoted);
+	}
 	if (server) {
 		fputs(" -h ", s);
 		fputs(server, s);
@@ -1088,7 +1091,8 @@ annotate_entry(char *key, tentry *entry, void *userdata)
 }
 
 static void
-rewrite_comments(LDAP *ld, char *dataname, cmdline *cmdline)
+rewrite_comments(LDAP *ld, char *dataname, cmdline *cmdline,
+		 LDAPControl **ctrls)
 {
 	FILE *in;
 	FILE *out;
@@ -1097,7 +1101,7 @@ rewrite_comments(LDAP *ld, char *dataname, cmdline *cmdline)
 	thandler *h = &vdif_handler;
 	struct annotation_context ctx;
 	int addp = cmdline->ldapmodify_add;
-	tschema *schema = schema_new(ld);
+	tschema *schema = schema_new(ld, ctrls);
 
 	if (!schema) {
 		fputs("Error: Failed to read schema.\n", stderr);
@@ -1323,13 +1327,14 @@ add_changerecord(FILE *s, cmdline *cmdline)
 }
 
 static void
-add_template(LDAP *ld, FILE *s, GPtrArray *wanted, char *base)
+add_template(LDAP *ld, FILE *s, GPtrArray *wanted, char *base,
+	     LDAPControl **ctrls)
 {
 	int i;
 	tentroid *entroid;
 	LDAPObjectClass *cls;
 	LDAPAttributeType *at;
-	tschema *schema = schema_new(ld);
+	tschema *schema = schema_new(ld, ctrls);
 
 	if (!schema) {
 		fputs("Error: Failed to read schema, giving up.\n", stderr);
@@ -1564,7 +1569,8 @@ main_write_files(
 			char *base = 0;
 			if (cmdline->basedns->len > 0)
 				base = g_ptr_array_index(cmdline->basedns, 0);
-			add_template(ld, s, cmdline->classes, base);
+			add_template(ld, s, cmdline->classes, base,
+				     (void *) ctrls->pdata);
 		} else
 			fputc('\n', s);
 		if (fclose(s) == EOF) syserr();
@@ -1668,7 +1674,7 @@ main_loop(LDAP *ld, cmdline *cmdline,
 			changed = 1;
 			break;
 		case '+':
-			rewrite_comments(ld, data, cmdline);
+			rewrite_comments(ld, data, cmdline, (void *) ctrls->pdata);
 			edit(data, 0);
 			changed = 1;
 			break;
@@ -1766,7 +1772,8 @@ main(int argc, const char **argv)
 		if (cmdline.basedns->len > 0)
 			yourfault("Conflicting options given:"
 				  " --base and --discover.");
-		discover_naming_contexts(ld, cmdline.basedns);
+		discover_naming_contexts(
+			ld, cmdline.basedns, (void *) ctrls->pdata);
 	}
 
 	if (cmdline.config) {
