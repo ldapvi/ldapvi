@@ -365,6 +365,7 @@ ldif_ldapmod4line(char *action, char *ad)
 	m = xalloc(sizeof(LDAPMod));
 	m->mod_op = op | LDAP_MOD_BVALUES;
 	m->mod_type = xdup(ad);
+	m->mod_bvalues = 0;
 	return m;
 }
 
@@ -373,7 +374,7 @@ ldif_read_modify_body(FILE *s, GString *tmp1, GString *tmp2)
 {
 	LDAPMod **result;
 	GPtrArray *mods = g_ptr_array_new();
-	GPtrArray *values;
+	GPtrArray *values = 0;
 	LDAPMod *m = 0;
 	int rc;
 
@@ -426,12 +427,14 @@ ldif_read_modify_body(FILE *s, GString *tmp1, GString *tmp2)
 	return result;
 
 error:
-	g_ptr_array_free(mods, 1);
+	g_ptr_array_add(mods, 0);
+	ldap_mods_free((LDAPMod **) mods->pdata, 1);
+	g_ptr_array_free(mods, 0);
 	if (values) {
 		int i;
 		for (i = 0; i < values->len; i++)
 			xfree_berval(values->pdata[i]);
-		g_ptr_array_free(values, 0);
+		g_ptr_array_free(values, 1);
 	}
 	return 0;
 }
