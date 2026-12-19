@@ -223,7 +223,7 @@ search(FILE *s, LDAP *ld, cmdline *cmdline, LDAPControl **ctrls, int notty,
 	tschema *schema;
 
 	if (cmdline->schema_comments) {
-		schema = schema_new(ld);
+		schema = schema_new(ld, ctrls);
 		if (!schema) {
 			fputs("Error: Failed to read schema, giving up.",
 			      stderr);
@@ -260,12 +260,14 @@ search(FILE *s, LDAP *ld, cmdline *cmdline, LDAPControl **ctrls, int notty,
 }
 
 LDAPMessage *
-get_entry(LDAP *ld, char *dn, LDAPMessage **result)
+get_entry(LDAP *ld, char *dn, LDAPControl **ctrls, LDAPMessage **result)
 {
 	LDAPMessage *entry;
 	char *attrs[3] = {"+", "*", 0};
 
-	if (ldap_search_s(ld, dn, LDAP_SCOPE_BASE, 0, attrs, 0, result))
+	if (ldap_search_ext_s(
+		    ld, dn, LDAP_SCOPE_BASE, 0, attrs, 0,
+		    ctrls, 0, 0, 0, result))
 		ldaperr(ld, "ldap_search");
 	if ( !(entry = ldap_first_entry(ld, *result)))
 		ldaperr(ld, "ldap_first_entry");
@@ -273,12 +275,12 @@ get_entry(LDAP *ld, char *dn, LDAPMessage **result)
 }
 
 void
-discover_naming_contexts(LDAP *ld, GPtrArray *basedns)
+discover_naming_contexts(LDAP *ld, GPtrArray *basedns, LDAPControl **ctrls)
 {
 	LDAPMessage *result, *entry;
 	char **values;
 
-	entry = get_entry(ld, "", &result);
+	entry = get_entry(ld, "", ctrls, &result);
 	values = ldap_get_values(ld, entry, "namingContexts");
 	if (values) {
 		char **ptr = values;

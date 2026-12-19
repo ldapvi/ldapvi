@@ -91,6 +91,7 @@ typedef struct bind_options {
         enum bind_dialog dialog;
         char *user;             /* DN or user search filter */
         char *password;         /* Simple or SASL passwd */
+        char *ldap_authzid;
         char *sasl_authcid;
         char *sasl_authzid;
         char *sasl_mech;
@@ -291,7 +292,7 @@ void dialog(char *header, tdialog *, int, int);
 char *objectclass_name(LDAPObjectClass *);
 char *attributetype_name(LDAPAttributeType *);
 
-tschema *schema_new(LDAP *ld);
+tschema *schema_new(LDAP *ld, LDAPControl **ctrls);
 void schema_free(tschema *schema);
 LDAPObjectClass *schema_get_objectclass(tschema *, char *);
 LDAPAttributeType *schema_get_attributetype(tschema *, char *);
@@ -331,11 +332,13 @@ void print_ldif_message(FILE *, LDAP *, LDAPMessage *, int key, tentroid *);
 /*
  * search.c
  */
-void discover_naming_contexts(LDAP *ld, GPtrArray *basedns);
+void discover_naming_contexts(
+	LDAP *ld, GPtrArray *basedns, LDAPControl **ctrls);
 GArray *search(
 	FILE *s, LDAP *ld, cmdline *cmdline, LDAPControl **ctrls, int notty,
 	int ldif);
-LDAPMessage *get_entry(LDAP *ld, char *dn, LDAPMessage **result);
+LDAPMessage *get_entry(
+	LDAP *ld, char *dn, LDAPControl **ctrls, LDAPMessage **result);
 
 /*
  * port.c

@@ -42,6 +42,9 @@ static void parse_configuration(char *, cmdline *, GPtrArray *);
 "  -h, --host URL         Server.\n"					      \
 "  -D, --user USER        Search filter or DN: User to bind as.     [1]\n"    \
 "                         Sets --bind simple.\n"                              \
+"  -x, --ldap-authzid AZ  LDAP proxied authorization identity.\n"            \
+"                         Example: dn:cn=admin,dc=example,dc=org.\n"         \
+"                         May be combined with SASL -X; does not affect --bind.\n" \
 "  -w, --password SECRET  Password (also valid for SASL).\n"		      \
 "  -y, --password-file FILE  Password file (also valid for SASL).\n"	      \
 "      --bind [simple,sasl]\n"						      \
@@ -134,6 +137,7 @@ static struct poptOption options[] = {
 	{"sasl-mech",	'Y', POPT_ARG_STRING, 0, 'Y', 0, 0},
 	{"sasl-authzid",'X', POPT_ARG_STRING, 0, 'X', 0, 0},
 	{"sasl-authcid",'U', POPT_ARG_STRING, 0, 'U', 0, 0},
+	{"ldap-authzid",'x', POPT_ARG_STRING, 0, 'x', 0, 0},
 	{"password",	'w', POPT_ARG_STRING, 0, 'w', 0, 0},
 	{"password-file",'y',POPT_ARG_STRING, 0, 'y', 0, 0},
 	{"chase",	'C', POPT_ARG_STRING, 0, 'C', 0, 0},
@@ -276,6 +280,7 @@ init_cmdline(cmdline *cmdline)
         cmdline->bind_options.dialog = BD_AUTO;
         cmdline->bind_options.user = 0;
         cmdline->bind_options.password = 0;
+        cmdline->bind_options.ldap_authzid = 0;
         cmdline->bind_options.sasl_authcid = 0;
         cmdline->bind_options.sasl_authzid = 0;
         cmdline->bind_options.sasl_mech = 0;
@@ -298,6 +303,7 @@ free_cmdline(cmdline *cmdline)
 	free(cmdline->in_file);
 	free(cmdline->bind_options.user);
 	free(cmdline->bind_options.password);
+	free(cmdline->bind_options.ldap_authzid);
 	free(cmdline->bind_options.sasl_authcid);
 	free(cmdline->bind_options.sasl_authzid);
 	free(cmdline->bind_options.sasl_mech);
@@ -575,6 +581,27 @@ parse_argument(int c, char *arg, cmdline *result, GPtrArray *ctrls)
 		result->bind_options.authmethod = LDAP_AUTH_SASL;
 		copy_string(&result->bind_options.sasl_secprops, arg);
 		break;
+	case 'x': {
+		int i;
+		for (i = 0; i < ctrls->len; ) {
+			control = g_ptr_array_index(ctrls, i);
+			if (control
+			    && !strcmp(control->ldctl_oid,
+					LDAP_CONTROL_PROXY_AUTHZ)) {
+				g_ptr_array_remove_index(ctrls, i);
+				free(control);
+			} else
+				i++;
+		}
+		copy_string(&result->bind_options.ldap_authzid, arg);
+		control = malloc(sizeof(LDAPControl));
+		control->ldctl_oid = LDAP_CONTROL_PROXY_AUTHZ;
+		control->ldctl_iscritical = 1;
+		control->ldctl_value.bv_len = strlen(arg);
+		control->ldctl_value.bv_val = result->bind_options.ldap_authzid;
+		g_ptr_array_add(ctrls, control);
+		break;
+	}
 	case '!':
 		result->noninteractive = 1;
 		break;

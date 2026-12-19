@@ -74,8 +74,29 @@ run_parse(const char **argv, int argc, cmdline *result, GPtrArray *ctrls)
 static void
 cleanup_parse(cmdline *result, GPtrArray *ctrls)
 {
+	while (ctrls->len) {
+		LDAPControl *control = g_ptr_array_index(ctrls, 0);
+		g_ptr_array_remove_index(ctrls, 0);
+		free(control);
+	}
 	free_cmdline(result);
 	g_ptr_array_free(ctrls, 1);
+}
+
+static int
+check_ldap_authzid(cmdline *result, GPtrArray *ctrls, const char *identity)
+{
+	LDAPControl *control;
+
+	ASSERT_STREQ(result->bind_options.ldap_authzid, identity);
+	ASSERT_INT_EQ((int) ctrls->len, 1);
+	control = g_ptr_array_index(ctrls, 0);
+	ASSERT_NOT_NULL(control);
+	ASSERT_STREQ(control->ldctl_oid, LDAP_CONTROL_PROXY_AUTHZ);
+	ASSERT_INT_EQ(control->ldctl_iscritical, 1);
+	ASSERT_INT_EQ((int) control->ldctl_value.bv_len, (int) strlen(identity));
+	ASSERT_STREQ(control->ldctl_value.bv_val, identity);
+	return 1;
 }
 
 
@@ -336,6 +357,105 @@ static int test_string_ownership(void)
 	return 1;
 }
 
+static int test_ldap_authzid_default(void)
+{
+	cmdline result;
+	GPtrArray *ctrls = g_ptr_array_new();
+	const char *argv[] = {"ldapvi", NULL};
+
+	memset(&result, 0xa5, sizeof(result));
+	setup_no_profile();
+	run_parse(argv, 1, &result, ctrls);
+
+	ASSERT_NULL(result.bind_options.ldap_authzid);
+	ASSERT_INT_EQ((int) ctrls->len, 0);
+
+	cleanup_parse(&result, ctrls);
+	teardown();
+	return 1;
+}
+
+static int test_ldap_authzid_cli(void)
+{
+	cmdline result;
+	GPtrArray *ctrls = g_ptr_array_new();
+	const char *identity = "dn:cn=admin,dc=example,dc=org";
+	const char *argv[] = {"ldapvi", "-x", identity, NULL};
+
+	setup_no_profile();
+	run_parse(argv, 3, &result, ctrls);
+
+	ASSERT(check_ldap_authzid(&result, ctrls, identity));
+
+	cleanup_parse(&result, ctrls);
+	teardown();
+	return 1;
+}
+
+static int test_ldap_authzid_profile(void)
+{
+	cmdline result;
+	GPtrArray *ctrls = g_ptr_array_new();
+	const char *identity = "dn:cn=profile,dc=example,dc=org";
+	const char *argv[] = {"ldapvi", NULL};
+
+	setup_profile(
+		"profile: default\n"
+		"ldap-authzid: dn:cn=profile,dc=example,dc=org\n"
+		"\n"
+	);
+	run_parse(argv, 1, &result, ctrls);
+
+	ASSERT(check_ldap_authzid(&result, ctrls, identity));
+
+	cleanup_parse(&result, ctrls);
+	teardown();
+	return 1;
+}
+
+static int test_ldap_authzid_last_option_wins(void)
+{
+	cmdline result;
+	GPtrArray *ctrls = g_ptr_array_new();
+	const char *identity = "dn:cn=second,dc=example,dc=org";
+	const char *argv[] = {
+		"ldapvi", "-x", "dn:cn=first,dc=example,dc=org",
+		"-x", identity, NULL
+	};
+
+	setup_no_profile();
+	run_parse(argv, 5, &result, ctrls);
+
+	ASSERT(check_ldap_authzid(&result, ctrls, identity));
+
+	cleanup_parse(&result, ctrls);
+	teardown();
+	return 1;
+}
+
+static int test_ldap_authzid_cli_overrides_profile(void)
+{
+	cmdline result;
+	GPtrArray *ctrls = g_ptr_array_new();
+	const char *identity = "dn:cn=cli,dc=example,dc=org";
+	const char *argv[] = {
+		"ldapvi", "--profile", "myprofile", "-x", identity, NULL
+	};
+
+	setup_profile(
+		"profile: myprofile\n"
+		"ldap-authzid: dn:cn=profile,dc=example,dc=org\n"
+		"\n"
+	);
+	run_parse(argv, 5, &result, ctrls);
+
+	ASSERT(check_ldap_authzid(&result, ctrls, identity));
+
+	cleanup_parse(&result, ctrls);
+	teardown();
+	return 1;
+}
+
 
 /*
  * run_arguments_tests
@@ -361,4 +481,11 @@ void run_arguments_tests(void)
 
 	printf("\nGroup 4: argument string ownership\n");
 	TEST(string_ownership);
+
+	printf("\nGroup 5: LDAP proxied authorization\n");
+	TEST(ldap_authzid_default);
+	TEST(ldap_authzid_cli);
+	TEST(ldap_authzid_profile);
+	TEST(ldap_authzid_last_option_wins);
+	TEST(ldap_authzid_cli_overrides_profile);
 }

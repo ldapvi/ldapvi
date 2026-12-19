@@ -38,6 +38,7 @@ extern char **stub_refs;
 extern char stub_choose_result;
 extern int *stub_result_types;
 extern int stub_result_type_idx;
+extern LDAPControl **stub_serverctrls;
 
 
 /*
@@ -48,7 +49,7 @@ static int test_get_entry_returns_entry(void)
 	LDAPMessage *result;
 	LDAPMessage *entry;
 	stub_search_rc = 0;
-	entry = get_entry(TEST_LD, "cn=test,dc=example,dc=com", &result);
+	entry = get_entry(TEST_LD, "cn=test,dc=example,dc=com", 0, &result);
 	ASSERT(entry == stub_entry);
 	return 1;
 }
@@ -57,8 +58,23 @@ static int test_get_entry_sets_result(void)
 {
 	LDAPMessage *result = 0;
 	stub_search_rc = 0;
-	get_entry(TEST_LD, "cn=test,dc=example,dc=com", &result);
+	get_entry(TEST_LD, "cn=test,dc=example,dc=com", 0, &result);
 	ASSERT(result == stub_result);
+	return 1;
+}
+
+static int test_get_entry_forwards_controls(void)
+{
+	LDAPMessage *result;
+	LDAPControl control;
+	LDAPControl *ctrls[] = {&control, 0};
+	stub_search_rc = 0;
+	stub_serverctrls = 0;
+
+	get_entry(TEST_LD, "cn=test,dc=example,dc=com", ctrls, &result);
+
+	ASSERT(stub_serverctrls == ctrls);
+	stub_serverctrls = 0;
 	return 1;
 }
 
@@ -72,7 +88,7 @@ static int test_discover_finds_contexts(void)
 	char *vals[] = {"dc=example,dc=com", "dc=test", 0};
 	stub_values = vals;
 
-	discover_naming_contexts(TEST_LD, basedns);
+	discover_naming_contexts(TEST_LD, basedns, 0);
 
 	ASSERT_INT_EQ(basedns->len, 2);
 	ASSERT_STREQ(g_ptr_array_index(basedns, 0), "dc=example,dc=com");
@@ -90,7 +106,7 @@ static int test_discover_no_contexts(void)
 	GPtrArray *basedns = g_ptr_array_new();
 	stub_values = 0;
 
-	discover_naming_contexts(TEST_LD, basedns);
+	discover_naming_contexts(TEST_LD, basedns, 0);
 
 	ASSERT_INT_EQ(basedns->len, 0);
 
@@ -104,7 +120,7 @@ static int test_discover_single_context(void)
 	char *vals[] = {"dc=one", 0};
 	stub_values = vals;
 
-	discover_naming_contexts(TEST_LD, basedns);
+	discover_naming_contexts(TEST_LD, basedns, 0);
 
 	ASSERT_INT_EQ(basedns->len, 1);
 	ASSERT_STREQ(g_ptr_array_index(basedns, 0), "dc=one");
@@ -112,6 +128,22 @@ static int test_discover_single_context(void)
 	free(g_ptr_array_index(basedns, 0));
 	g_ptr_array_free(basedns, 1);
 	stub_values = 0;
+	return 1;
+}
+
+static int test_discover_forwards_controls(void)
+{
+	GPtrArray *basedns = g_ptr_array_new();
+	LDAPControl control;
+	LDAPControl *ctrls[] = {&control, 0};
+	stub_values = 0;
+	stub_serverctrls = 0;
+
+	discover_naming_contexts(TEST_LD, basedns, ctrls);
+
+	ASSERT(stub_serverctrls == ctrls);
+	g_ptr_array_free(basedns, 1);
+	stub_serverctrls = 0;
 	return 1;
 }
 
@@ -389,11 +421,13 @@ main(void)
 	printf("Group 1: get_entry\n");
 	TEST(get_entry_returns_entry);
 	TEST(get_entry_sets_result);
+	TEST(get_entry_forwards_controls);
 
 	printf("\nGroup 2: discover_naming_contexts\n");
 	TEST(discover_finds_contexts);
 	TEST(discover_no_contexts);
 	TEST(discover_single_context);
+	TEST(discover_forwards_controls);
 
 	printf("\nGroup 3: handle_result\n");
 	TEST(handle_result_success);
