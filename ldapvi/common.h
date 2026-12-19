@@ -133,6 +133,7 @@ typedef struct cmdline {
 } cmdline;
 
 void init_cmdline(cmdline *cmdline);
+void free_cmdline(cmdline *cmdline);
 void parse_arguments(
 	int argc, const char **argv, cmdline *result, GPtrArray *ctrls);
 void usage(int fd, int rc);

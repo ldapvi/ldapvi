@@ -71,6 +71,13 @@ run_parse(const char **argv, int argc, cmdline *result, GPtrArray *ctrls)
 	parse_arguments(argc, argv, result, ctrls);
 }
 
+static void
+cleanup_parse(cmdline *result, GPtrArray *ctrls)
+{
+	free_cmdline(result);
+	g_ptr_array_free(ctrls, 1);
+}
+
 
 /*
  * Test 1: CLI --base only, no profile.
@@ -88,7 +95,7 @@ static int test_cli_base_no_profile(void)
 	ASSERT_INT_EQ((int) result.basedns->len, 1);
 	ASSERT_STREQ(g_ptr_array_index(result.basedns, 0), "dc=cli,dc=com");
 
-	g_ptr_array_free(ctrls, 1);
+	cleanup_parse(&result, ctrls);
 	teardown();
 	return 1;
 }
@@ -115,7 +122,7 @@ static int test_profile_base_no_cli(void)
 	ASSERT_STREQ(g_ptr_array_index(result.basedns, 0),
 		      "dc=profile,dc=com");
 
-	g_ptr_array_free(ctrls, 1);
+	cleanup_parse(&result, ctrls);
 	teardown();
 	return 1;
 }
@@ -142,7 +149,7 @@ static int test_cli_base_overrides_profile(void)
 	ASSERT_INT_EQ((int) result.basedns->len, 1);
 	ASSERT_STREQ(g_ptr_array_index(result.basedns, 0), "dc=cli,dc=com");
 
-	g_ptr_array_free(ctrls, 1);
+	cleanup_parse(&result, ctrls);
 	teardown();
 	return 1;
 }
@@ -171,7 +178,7 @@ static int test_cli_base_overrides_multiple_profile_bases(void)
 	ASSERT_INT_EQ((int) result.basedns->len, 1);
 	ASSERT_STREQ(g_ptr_array_index(result.basedns, 0), "dc=cli,dc=com");
 
-	g_ptr_array_free(ctrls, 1);
+	cleanup_parse(&result, ctrls);
 	teardown();
 	return 1;
 }
@@ -200,7 +207,7 @@ static int test_multiple_cli_bases_override_profile(void)
 	ASSERT_STREQ(g_ptr_array_index(result.basedns, 0), "dc=a,dc=com");
 	ASSERT_STREQ(g_ptr_array_index(result.basedns, 1), "dc=b,dc=com");
 
-	g_ptr_array_free(ctrls, 1);
+	cleanup_parse(&result, ctrls);
 	teardown();
 	return 1;
 }
@@ -225,7 +232,7 @@ static int test_multiple_cli_bases_no_profile(void)
 	ASSERT_STREQ(g_ptr_array_index(result.basedns, 0), "dc=x,dc=com");
 	ASSERT_STREQ(g_ptr_array_index(result.basedns, 1), "dc=y,dc=com");
 
-	g_ptr_array_free(ctrls, 1);
+	cleanup_parse(&result, ctrls);
 	teardown();
 	return 1;
 }
@@ -246,7 +253,7 @@ static int test_no_base_anywhere(void)
 
 	ASSERT_INT_EQ((int) result.basedns->len, 0);
 
-	g_ptr_array_free(ctrls, 1);
+	cleanup_parse(&result, ctrls);
 	teardown();
 	return 1;
 }
@@ -273,7 +280,7 @@ static int test_default_profile_base(void)
 	ASSERT_STREQ(g_ptr_array_index(result.basedns, 0),
 		      "dc=default,dc=com");
 
-	g_ptr_array_free(ctrls, 1);
+	cleanup_parse(&result, ctrls);
 	teardown();
 	return 1;
 }
@@ -298,7 +305,33 @@ static int test_cli_base_overrides_default_profile(void)
 	ASSERT_INT_EQ((int) result.basedns->len, 1);
 	ASSERT_STREQ(g_ptr_array_index(result.basedns, 0), "dc=cli,dc=com");
 
-	g_ptr_array_free(ctrls, 1);
+	cleanup_parse(&result, ctrls);
+	teardown();
+	return 1;
+}
+
+static int test_string_ownership(void)
+{
+	cmdline result;
+	GPtrArray *ctrls = g_ptr_array_new();
+	const char *argv[] = {
+		"ldapvi", "--host", "ldap://example.com",
+		"--user", "cn=admin,dc=example,dc=com",
+		"(objectClass=person)", "cn", "sn", NULL
+	};
+
+	setup_no_profile();
+	run_parse(argv, 8, &result, ctrls);
+
+	ASSERT_STREQ(result.server, "ldap://example.com");
+	ASSERT_STREQ(result.bind_options.user, "cn=admin,dc=example,dc=com");
+	ASSERT_STREQ(result.filter, "(objectClass=person)");
+	ASSERT_NOT_NULL(result.attrs);
+	ASSERT_STREQ(result.attrs[0], "cn");
+	ASSERT_STREQ(result.attrs[1], "sn");
+	ASSERT_NULL(result.attrs[2]);
+
+	cleanup_parse(&result, ctrls);
 	teardown();
 	return 1;
 }
@@ -325,4 +358,7 @@ void run_arguments_tests(void)
 	TEST(cli_base_overrides_multiple_profile_bases);
 	TEST(multiple_cli_bases_override_profile);
 	TEST(cli_base_overrides_default_profile);
+
+	printf("\nGroup 4: argument string ownership\n");
+	TEST(string_ownership);
 }
