@@ -1,3 +1,6 @@
+1.10 202y-mm-dd
+   - Upcoming
+
 1.9 2026-12-19
    - Port to readline >= 8, fixes screen corruption in base/password dialog
    - Plug various memory leaks
