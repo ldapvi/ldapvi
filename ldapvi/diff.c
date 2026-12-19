@@ -387,6 +387,8 @@ process_immediate(tparser *p, thandler *handler, void *userdata, FILE *data,
 			ldap_mods_free(mods, 1);
 			return -2;
 		}
+		free(dn);
+		ldap_mods_free(mods, 1);
 	} else {
 		fprintf(stderr, "Error: Invalid key: `%s'.\n", key);
 		return -1;
