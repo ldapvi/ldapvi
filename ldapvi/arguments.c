@@ -200,11 +200,51 @@ usage(int fd, int rc)
 	if (rc != -1) exit(rc);
 }
 
+static void
+own_string(char **target, char *value)
+{
+	free(*target);
+	*target = value;
+}
+
+static void
+copy_string(char **target, char *value)
+{
+	own_string(target, value ? xdup(value) : 0);
+}
+
+static void
+free_string_array(char **array)
+{
+	int i;
+
+	if (!array) return;
+	for (i = 0; array[i]; i++)
+		free(array[i]);
+	free(array);
+}
+
+static char **
+dup_string_array(char **array)
+{
+	char **copy;
+	int n = 0;
+	int i;
+
+	if (!array) return 0;
+	while (array[n]) n++;
+	copy = xalloc((n + 1) * sizeof(char *));
+	for (i = 0; i < n; i++)
+		copy[i] = xdup(array[i]);
+	copy[n] = 0;
+	return copy;
+}
+
 void
 init_cmdline(cmdline *cmdline)
 {
 	cmdline->server = 0;
-	cmdline->basedns = g_ptr_array_new();
+	cmdline->basedns = g_ptr_array_new_with_free_func(free);
 	cmdline->scope = LDAP_SCOPE_SUBTREE;
 	cmdline->filter = 0;
 	cmdline->attrs = 0;
@@ -225,7 +265,11 @@ init_cmdline(cmdline *cmdline)
 	cmdline->ldif = 0;
 	cmdline->ldapvi = 0;
 	cmdline->mode = ldapvi_mode_edit;
+	cmdline->delete_dns = 0;
+	cmdline->rename_old = 0;
+	cmdline->rename_new = 0;
 	cmdline->rename_dor = 0;
+	cmdline->in_file = 0;
 	cmdline->schema_comments = 0;
 	cmdline->continuous = 0;
 	cmdline->profileonlyp = 0;
@@ -239,6 +283,28 @@ init_cmdline(cmdline *cmdline)
         cmdline->bind_options.sasl_mech = 0;
         cmdline->bind_options.sasl_realm = 0;
         cmdline->bind_options.sasl_secprops = 0;
+}
+
+void
+free_cmdline(cmdline *cmdline)
+{
+	free(cmdline->server);
+	g_ptr_array_free(cmdline->basedns, 1);
+	free(cmdline->filter);
+	free_string_array(cmdline->attrs);
+	if (cmdline->classes) g_ptr_array_free(cmdline->classes, 1);
+	free(cmdline->sortkeys);
+	free_string_array(cmdline->delete_dns);
+	free(cmdline->rename_old);
+	free(cmdline->rename_new);
+	free(cmdline->in_file);
+	free(cmdline->bind_options.user);
+	free(cmdline->bind_options.password);
+	free(cmdline->bind_options.sasl_authcid);
+	free(cmdline->bind_options.sasl_authzid);
+	free(cmdline->bind_options.sasl_mech);
+	free(cmdline->bind_options.sasl_realm);
+	free(cmdline->bind_options.sasl_secprops);
 }
 
 static void
@@ -262,7 +328,7 @@ read_password_file(bind_options *bind_options, char *filename)
 	if ( (ptr = strchr(data, '\n')))
 	     *ptr = 0;
 
-	bind_options->password = data;
+	own_string(&bind_options->password, data);
 }
 
 static void
@@ -274,7 +340,7 @@ parse_argument(int c, char *arg, cmdline *result, GPtrArray *ctrls)
 	case 'H':
 		usage(-1, 0);
 	case 'h':
-		result->server = arg;
+		copy_string(&result->server, arg);
 		break;
 	case 's':
 		if (!strcmp(arg, "base"))
@@ -289,14 +355,14 @@ parse_argument(int c, char *arg, cmdline *result, GPtrArray *ctrls)
 		}
 		break;
 	case 'b':
-		g_ptr_array_add(result->basedns, arg);
+		g_ptr_array_add(result->basedns, xdup(arg));
 		break;
 	case 'D':
 		result->bind_options.authmethod = LDAP_AUTH_SIMPLE;
-		result->bind_options.user = *arg ? arg : 0;
+		copy_string(&result->bind_options.user, *arg ? arg : 0);
 		break;
 	case 'w':
-		result->bind_options.password = arg;
+		copy_string(&result->bind_options.password, arg);
 		break;
 	case 'y':
 		read_password_file(&result->bind_options, arg);
@@ -315,13 +381,16 @@ parse_argument(int c, char *arg, cmdline *result, GPtrArray *ctrls)
 		break;
 	case 'A':
 		if (!result->classes)
-			result->classes = g_ptr_array_new();
+			result->classes = g_ptr_array_new_with_free_func(free);
 		break;
-	case 'o':
+	case 'o': {
+		char *copy;
 		if (!result->classes)
-			result->classes = g_ptr_array_new();
-		adjoin_str(result->classes, arg);
+			result->classes = g_ptr_array_new_with_free_func(free);
+		copy = xdup(arg);
+		if (adjoin_str(result->classes, copy) == -1) free(copy);
 		break;
+	}
 	case 'C':
 		if (!strcasecmp(arg, "yes"))
 			result->referrals = 1;
@@ -348,7 +417,7 @@ parse_argument(int c, char *arg, cmdline *result, GPtrArray *ctrls)
 		puts("ldapvi " VERSION);
 		exit(0);
 	case 'S':
-		result->sortkeys = arg;
+		copy_string(&result->sortkeys, arg);
 		break;
 	case 'Z':
 		result->starttls = 1;
@@ -432,12 +501,13 @@ parse_argument(int c, char *arg, cmdline *result, GPtrArray *ctrls)
 		result->rename_dor = 1;
 		break;
 	case OPTION_READ:
-		g_ptr_array_add(result->basedns, arg);
+		g_ptr_array_add(result->basedns, xdup(arg));
 		result->scope = LDAP_SCOPE_BASE;
-		result->filter = "(objectclass=*)";
+		copy_string(&result->filter, "(objectclass=*)");
 		{
 			static char *attrs[3] = {"+", "*", 0};
-			result->attrs = attrs;
+			free_string_array(result->attrs);
+			result->attrs = dup_string_array(attrs);
 		}
 		break;
 	case 'a':
@@ -489,23 +559,23 @@ parse_argument(int c, char *arg, cmdline *result, GPtrArray *ctrls)
 		break;
 	case 'U':
 		result->bind_options.authmethod = LDAP_AUTH_SASL;
-		result->bind_options.sasl_authcid = arg;
+		copy_string(&result->bind_options.sasl_authcid, arg);
 		break;
 	case 'X':
 		result->bind_options.authmethod = LDAP_AUTH_SASL;
-		result->bind_options.sasl_authzid = arg;
+		copy_string(&result->bind_options.sasl_authzid, arg);
 		break;
 	case 'Y':
 		result->bind_options.authmethod = LDAP_AUTH_SASL;
-		result->bind_options.sasl_mech = arg;
+		copy_string(&result->bind_options.sasl_mech, arg);
 		break;
 	case 'R':
 		result->bind_options.authmethod = LDAP_AUTH_SASL;
-		result->bind_options.sasl_realm = arg;
+		copy_string(&result->bind_options.sasl_realm, arg);
 		break;
 	case 'O':
 		result->bind_options.authmethod = LDAP_AUTH_SASL;
-		result->bind_options.sasl_secprops = arg;
+		copy_string(&result->bind_options.sasl_secprops, arg);
 		break;
 	case 'x':
 		result->bind_options.ldap_authzid = arg;
@@ -547,7 +617,8 @@ parse_profile_line(tattribute *attribute, cmdline *result, GPtrArray *ctrls)
 
 	if (!strcmp(name, "filter")) {
 		int last = values->len - 1;
-		result->filter = array2string(g_ptr_array_index(values, last));
+		own_string(&result->filter,
+			   array2string(g_ptr_array_index(values, last)));
 		return;
 	}
 	if (!strcmp(name, "ad")) {
@@ -556,6 +627,7 @@ parse_profile_line(tattribute *attribute, cmdline *result, GPtrArray *ctrls)
 		for (i = 0; i < n; i++)
 			attrs[i] = array2string(g_ptr_array_index(values, i));
 		attrs[n] = 0;
+		free_string_array(result->attrs);
 		result->attrs = attrs;
 		return;
 	}
@@ -574,8 +646,10 @@ parse_profile_line(tattribute *attribute, cmdline *result, GPtrArray *ctrls)
 	for (i = 0; i < values->len; i++) {
 		char *value = array2string(g_ptr_array_index(values, i));
 		if (o->argInfo == 0)
-			if (!strcmp(value, "no"))
+			if (!strcmp(value, "no")) {
+				free(value);
 				continue;
+			}
 			else if (strcmp(value, "yes")) {
 				fprintf(stderr,
 					"invalid value '%s' to configuration"
@@ -586,6 +660,7 @@ parse_profile_line(tattribute *attribute, cmdline *result, GPtrArray *ctrls)
 				exit(1);
 			}
 		parse_argument(o->val, value, result, ctrls);
+		free(value);
 	}
 }
 
@@ -604,9 +679,12 @@ parse_configuration(char *profile_name, cmdline *result, GPtrArray *ctrls)
 		profile_name = "default";
 
 	if (!filename || stat(filename, &st)) {
-		filename = "/etc/ldapvi.conf";
-		if (stat(filename, &st))
+		free(filename);
+		filename = xdup("/etc/ldapvi.conf");
+		if (stat(filename, &st)) {
+			free(filename);
 			filename = 0;
+		}
 	}
 	if (!filename) {
 		if (profile_requested) {
@@ -656,6 +734,7 @@ parse_configuration(char *profile_name, cmdline *result, GPtrArray *ctrls)
 		exit(1);
 	}
 	if (fclose(s) == EOF) syserr();
+	free(filename);
 }
 
 void
@@ -670,7 +749,10 @@ parse_arguments(int argc, const char **argv, cmdline *result, GPtrArray *ctrls)
 
 	while ( (c = poptGetNextOpt(ctx)) > 0) {
 		char *arg = (char *) poptGetOptArg(ctx);
-		if (c != 'p') continue;
+		if (c != 'p') {
+			free(arg);
+			continue;
+		}
 		if (profile) {
 			fputs("Multiple profile options given.\n", stderr);
 			usage(2, 1);
@@ -678,6 +760,7 @@ parse_arguments(int argc, const char **argv, cmdline *result, GPtrArray *ctrls)
 		profile = arg;
 	}
 	parse_configuration(profile, result, ctrls);
+	free(profile);
 
 	{
 		int profile_basedns = result->basedns->len;
@@ -686,13 +769,17 @@ parse_arguments(int argc, const char **argv, cmdline *result, GPtrArray *ctrls)
 		poptResetContext(ctx);
 		while ( (c = poptGetNextOpt(ctx)) > 0) {
 			char *arg = (char *) poptGetOptArg(ctx);
-			if (c == 'p') continue;
+			if (c == 'p') {
+				free(arg);
+				continue;
+			}
 			if (c == 'b' && !cleared_bases && profile_basedns) {
 				g_ptr_array_remove_range(
 					result->basedns, 0, profile_basedns);
 				cleared_bases = 1;
 			}
 			parse_argument(c, arg, result, ctrls);
+			free(arg);
 		}
 	}
 	if (c != -1) {
@@ -716,17 +803,17 @@ parse_arguments(int argc, const char **argv, cmdline *result, GPtrArray *ctrls)
 	case ldapvi_mode_edit: /* fall through */
 	case ldapvi_mode_out:
 		if (!result->filter)
-			result->filter = (char *) poptGetArg(ctx);
+			copy_string(&result->filter, (char *) poptGetArg(ctx));
 		if (!result->attrs)
-			result->attrs = (char **) poptGetArgs(ctx);
+			result->attrs = dup_string_array((char **) poptGetArgs(ctx));
 		break;
 	case ldapvi_mode_delete:
-		result->delete_dns = (char **) poptGetArgs(ctx);
+		result->delete_dns = dup_string_array((char **) poptGetArgs(ctx));
 		break;
 	case ldapvi_mode_rename: /* fall through */
 	case ldapvi_mode_modrdn:
-		result->rename_old = (char *) poptGetArg(ctx);
-		result->rename_new = (char *) poptGetArg(ctx);
+		copy_string(&result->rename_old, (char *) poptGetArg(ctx));
+		copy_string(&result->rename_new, (char *) poptGetArg(ctx));
 		if (poptGetArg(ctx)) {
 			fputs("Error: Too many command line arguments.\n",
 			      stderr);
@@ -734,7 +821,7 @@ parse_arguments(int argc, const char **argv, cmdline *result, GPtrArray *ctrls)
 		}
 		break;
 	case ldapvi_mode_in:
-		result->in_file = (char *) poptGetArg(ctx);
+		copy_string(&result->in_file, (char *) poptGetArg(ctx));
 		if (poptGetArg(ctx)) {
 			fputs("Error: Too many command line arguments.\n",
 			      stderr);
@@ -748,6 +835,5 @@ parse_arguments(int argc, const char **argv, cmdline *result, GPtrArray *ctrls)
 	if (result->profileonlyp)
 		if (putenv("LDAPNOINIT=thanks")) syserr();
 
-	/* don't free! */
-/* 	poptFreeContext(ctx); */
+	poptFreeContext(ctx);
 }

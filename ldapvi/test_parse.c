@@ -1210,7 +1210,8 @@ static int test_read_profile_basic(void)
 
 	a = find_attr(entry, "base");
 	ASSERT_NOT_NULL(a);
-	ASSERT(memcmp(attr_val_data(a, 0), "dc=example,dc=com", 18) == 0);
+	ASSERT_INT_EQ(attr_val_len(a, 0), 17);
+	ASSERT(memcmp(attr_val_data(a, 0), "dc=example,dc=com", 17) == 0);
 
 	entry_free(entry);
 	return 1;

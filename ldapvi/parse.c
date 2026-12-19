@@ -143,7 +143,7 @@ static char *saltbag
 static char *
 cryptdes(char *key)
 {
-	unsigned char salt[2];
+	unsigned char salt[3];
 	int fd = open("/dev/random", 2);
 	if (fd == -1) {
 		puts("Sorry, crypt not available: Cannot open /dev/random.");
@@ -153,6 +153,7 @@ cryptdes(char *key)
 	close(fd);
 	salt[0] = saltbag[salt[0] & 63];
 	salt[1] = saltbag[salt[1] & 63];
+	salt[2] = 0;
 	return crypt(key, (char *) salt);
 }
 
@@ -160,7 +161,7 @@ static char *
 cryptmd5(char *key)
 {
 	char *result;
-	unsigned char salt[11];
+	unsigned char salt[12];
 	int i;
 	int fd = open("/dev/random", 2);
 	if (fd == -1) {
@@ -174,6 +175,7 @@ cryptmd5(char *key)
 	close(fd);
 	for (i = 3; i < 11; i++)
 		salt[i] = saltbag[salt[i] & 63];
+	salt[11] = 0;
 	result = crypt(key, (char *) salt);
 	if (!result || strlen(result) < 25) {
 		puts("Sorry, MD5 not available: Are you using the glibc?");

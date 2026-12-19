@@ -341,13 +341,6 @@ static enum dialog_rc dialog_action;
 static int dialog_next;
 
 static int
-cb_view_pre_input()
-{
-	rl_done = 1;
-	return 0;
-}
-
-static int
 cb_dialog_done(int a, int b)
 {
 	rl_done = 1;
@@ -414,6 +407,41 @@ cb_dialog_clear(int a, int b)
 "  <up>/<down> Previous/next history entry.\n"
 
 static void
+dialog_print_row(char *prompt, char *value, int password)
+{
+	GString *line = g_string_new(prompt);
+	struct winsize ws;
+	int rows, width;
+
+	if (value) {
+		if (password) {
+			for (; *value; value++)
+				g_string_append_c(line, '*');
+		} else
+			g_string_append(line, value);
+	}
+
+	if (ioctl(1, TIOCGWINSZ, &ws) == -1 || ws.ws_col == 0)
+		rl_get_screen_size(&rows, &width);
+	else
+		width = ws.ws_col;
+	if (width > 0 && line->len >= (gsize) width) {
+		if (width > 1) {
+			gsize offset = line->len - (width - 2);
+
+			while (offset < line->len
+			       && ((unsigned char) line->str[offset] & 0xc0) == 0x80)
+				offset++;
+			putchar('<');
+			fputs(line->str + offset, stdout);
+		}
+	} else
+		fputs(line->str, stdout);
+
+	g_string_free(line, 1);
+}
+
+static void
 dialog_rebuild(char *up, char *clreos,
 	       char *header, char **prompts, tdialog *d, int n,
 	       int target, int help)
@@ -430,13 +458,13 @@ dialog_rebuild(char *up, char *clreos,
 		putchar('\n');
 	}
 
-	rl_pre_input_hook = cb_view_pre_input;
 	for (i = 0; i < n; i++) {
-		int passwordp = d[i].mode == DIALOG_PASSWORD;
-		free(getline2(prompts[i], d[i].value, passwordp, 0));
+		if (i != target) {
+			int passwordp = d[i].mode == DIALOG_PASSWORD;
+			dialog_print_row(prompts[i], d[i].value, passwordp);
+		}
 		putchar('\n');
 	}
-	rl_pre_input_hook = 0;
 
 	if (help) {
 		fputs(DIALOG_HELP, stdout);
