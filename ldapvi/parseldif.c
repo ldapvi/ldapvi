@@ -494,6 +494,7 @@ ldif_read_header(GString *tmp1, GString *tmp2,
 
 	if (ldif_read_line(s, tmp1, tmp2) == -1) {
 		if (dn) free(d);
+		ldap_value_free(rdns);
 		return -1;
 	}
 	if (!strcmp(tmp1->str, "ldapvi-key"))
@@ -510,11 +511,13 @@ ldif_read_header(GString *tmp1, GString *tmp2,
 		else {
 			fputs("Error: invalid changetype.\n", stderr);
 			if (dn) free(d);
+			ldap_value_free(rdns);
 			return -1;
 		}
 	} else if (!strcmp(tmp1->str, "control")) {
 		fputs("Error: Sorry, 'control:' not supported.\n", stderr);
 		if (dn) free(d);
+		ldap_value_free(rdns);
 		return -1;
 	} else {
 		k = "add";
