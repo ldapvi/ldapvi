@@ -79,7 +79,7 @@ compare_attributes(tattribute *clean, tattribute *new, GPtrArray *mods)
 }
 
 static void
-note_attributes(tattribute *a1, tattribute *a2, GPtrArray *mods)
+note_attributes(void *a1, void *a2, void *mods)
 {
 	tattribute *a;
 	GPtrArray *values;
@@ -118,7 +118,7 @@ compare_entries(tentry *eclean, tentry *enew)
 	compare_ptr_arrays(entry_attributes(eclean),
 			   entry_attributes(enew),
 			   named_array_ptr_cmp,
-			   (note_function) note_attributes,
+			   note_attributes,
 			   mods);
 	if (!mods->len) {
 		g_ptr_array_free(mods, 1);
