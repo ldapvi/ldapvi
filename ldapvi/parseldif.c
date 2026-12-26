@@ -182,7 +182,7 @@ static int
 ldif_read_line1(FILE *s, GString *name, GString *value)
 {
 	int c;
-	char encoding;
+	int encoding;
 	unsigned char *ustr;
 	int len;
 
@@ -431,7 +431,7 @@ error:
 	ldap_mods_free((LDAPMod **) mods->pdata, 1);
 	g_ptr_array_free(mods, 0);
 	if (values) {
-		int i;
+		guint i;
 		for (i = 0; i < values->len; i++)
 			xfree_berval(values->pdata[i]);
 		g_ptr_array_free(values, 1);

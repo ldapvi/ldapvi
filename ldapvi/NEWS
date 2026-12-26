@@ -2,6 +2,7 @@
    - Upcoming
    - new -x option for LDAP Proxied Authorization (David 'equinox' Lamparter)
    - Fix FreeBSD build (no crypt.h), address some warnings (sys/termios.h)
+   - Fix signed char comparison
 
 1.9 2026-12-19
    - Port to readline >= 8, fixes screen corruption in base/password dialog

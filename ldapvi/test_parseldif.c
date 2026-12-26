@@ -1141,6 +1141,18 @@ static int test_unexpected_eof_in_value(void)
 	return 1;
 }
 
+static int test_unexpected_eof_after_attr_separator(void)
+{
+	FILE *f = make_input(
+		"dn: cn=foo,dc=example,dc=com\n"
+		"cn:");
+	char *key = 0;
+	int rc = ldif_read_entry(f, -1, &key, 0, 0);
+	fclose(f);
+	ASSERT_INT_EQ(rc, -1);
+	return 1;
+}
+
 static int test_dash_line_in_non_modify_context(void)
 {
 	FILE *f = make_input(
@@ -1445,6 +1457,7 @@ void run_parseldif_tests(void)
 	TEST(unexpected_eof_in_attr_name);
 	TEST(unexpected_eol_in_attr_name);
 	TEST(unexpected_eof_in_value);
+	TEST(unexpected_eof_after_attr_separator);
 	TEST(dash_line_in_non_modify_context);
 
 	printf("\nGroup 13: skip_entry\n");
