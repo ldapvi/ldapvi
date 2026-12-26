@@ -106,6 +106,24 @@ sudo zypper install autoconf pkg-config \
   cyrus-sasl-devel libxcrypt-devel
 ```
 
+### Dependencies (FreeBSD)
+
+```
+pkg install autotools gmake pkgconf glib openssl openldapNN-server # NN = 27, ...
+```
+
+Then follow the regular instructions, noting that dependencies are in /usr/local:
+
+```
+./autogen.sh
+./configure \
+    CPPFLAGS=-I/usr/local/include \
+    LDFLAGS=-L/usr/local/lib \
+    PKG_CONFIG_PATH=/usr/local/libdata/pkgconfig
+gmake
+```
+
+
 ### Build
 
 ```

@@ -7,3 +7,4 @@
 #undef HAVE_SHA1
 #undef RAND_PSEUDO_BYTES
 #undef HAVE_SASL
+#undef HAVE_CRYPT_H

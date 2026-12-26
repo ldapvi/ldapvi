@@ -30,6 +30,8 @@ test: test1 test2
 %.o: %.c common.h
 	$(CC) -c $(CFLAGS) -o $@ $<
 
+parse.o: config.h
+
 .PHONY: clean
 clean:
 	rm -f ldapvi test-ldapvi test_ldapvi test_search *.o gmon.out

@@ -82,6 +82,7 @@ esac
 AC_CHECK_FUNCS([SHA1])
 AC_CHECK_FUNCS([MD5])
 
+AC_CHECK_HEADERS([crypt.h])
 AC_CHECK_LIB([crypt],[main])
 
 AC_ARG_WITH(dummy,[
