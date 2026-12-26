@@ -26,7 +26,7 @@
 #include <strings.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
-#include <sys/termios.h>
+#include <termios.h>
 #include <sys/types.h>
 #include <unistd.h>
 
