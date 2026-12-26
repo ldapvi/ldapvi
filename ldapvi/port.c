@@ -15,22 +15,8 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
-#include <dirent.h>
-#include <errno.h>
-#include <fcntl.h>
-#include <glib.h>
-#include <ldap.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <strings.h>
-#include <sys/ioctl.h>
-#include <sys/stat.h>
-#include <termios.h>
-#include <sys/types.h>
-#include <unistd.h>
-
 #include "config.h"
+#include "common.h"
 
 #if defined(HAVE_OPENSSL)
 #include <openssl/evp.h>
@@ -99,9 +85,6 @@ on_exit(void (*function)(int, void *), void *arg)
 	return atexit(atexitfunction);
 }
 #endif
-
-void g_string_append_base64(
-	GString *string, unsigned char const *src, size_t srclength);
 
 int
 g_string_append_sha(GString *string, char *key)

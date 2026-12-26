@@ -30,7 +30,7 @@ test: test1 test2
 %.o: %.c common.h
 	$(CC) -c $(CFLAGS) -o $@ $<
 
-parse.o: config.h
+ldapvi.o parse.o port.o: config.h
 
 .PHONY: clean
 clean:

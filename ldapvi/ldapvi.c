@@ -17,10 +17,15 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
+#include "config.h"
 #include <curses.h>
 #include <signal.h>
 #include <term.h>
 #include "common.h"
+
+#ifndef HAVE_ON_EXIT
+int on_exit(void (*function)(int, void *), void *arg);
+#endif
 
 typedef void (*handler_entry)(char *, tentry *, void *);
 static void parse_file(
@@ -66,8 +71,9 @@ compare(tparser *p, thandler *handler, void *userdata, GArray *offsets,
 }
 
 static void
-cleanup(int rc, char *pathname)
+cleanup(int rc, void *arg)
 {
+	char *pathname = arg;
 	DIR *dir;
 	struct dirent *entry;
 	GString *str = g_string_new(pathname);
@@ -577,7 +583,7 @@ ensure_tmp_directory(char *dir)
 {
 	if (strcmp(dir, "/tmp/ldapvi-XXXXXX")) return;
 	mkdtemp(dir);
-	on_exit((on_exit_function) cleanup, dir);
+	on_exit(cleanup, dir);
 	signal(SIGTERM, cleanup_signal);
 	signal(SIGINT, cleanup_signal);
 	signal(SIGPIPE, SIG_IGN);

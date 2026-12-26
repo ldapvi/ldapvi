@@ -1,7 +1,7 @@
 1.10 202y-mm-dd
    - Upcoming
    - new -x option for LDAP Proxied Authorization (David 'equinox' Lamparter)
-   - Fix FreeBSD build (no crypt.h), address some warnings (sys/termios.h)
+   - Fix FreeBSD build (no crypt.h), address some warnings (sys/termios.h, on_exit)
    - Fix signed char comparison
 
 1.9 2026-12-19
