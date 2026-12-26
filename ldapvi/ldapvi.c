@@ -1246,8 +1246,9 @@ write_config(LDAP *ld, FILE *f, cmdline *cmdline)
 			      " one of these lines):\n",
 			      f);
 		for (i = 0; i < basedns->len; i++) {
+			const char *base = g_ptr_array_index(basedns, i);
 			if (basedns->len > 1) fputc('#', f);
-			fprintf(f, "BASE %s\n", g_ptr_array_index(basedns, i));
+			fprintf(f, "BASE %s\n", base);
 		}
 	} else {
 		if (!cmdline->discover)
